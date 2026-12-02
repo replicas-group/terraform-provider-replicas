@@ -14,3 +14,7 @@ go vet ./...
 ```
 
 See [examples/environment/main.tf](examples/environment/main.tf) for the resource format. Authentication uses the `REPLICAS_API_KEY` environment variable; keep credentials out of source control. Terraform state can contain configuration values, so use `requiredSecrets` for secret names and store their values in Replicas.
+
+## Documentation and releases
+
+See the [provider documentation](docs/index.md), [environment resource](docs/resources/environment.md), and [release instructions](RELEASING.md).
