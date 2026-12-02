@@ -7,8 +7,6 @@ description: "Manage Replicas environments and their configuration with Terrafor
 
 Manage Replicas environments with Terraform. Authenticate with an organization API key using `REPLICAS_API_KEY`.
 
-Terraform provider access must be enabled for your Replicas organization during preview.
-
 ## Example Usage
 
 ```terraform

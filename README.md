@@ -2,7 +2,7 @@
 
 Manage Replicas environments with Terraform. The provider source address is `replicas-group/replicas`.
 
-Registry releases are being prepared. The provider is not yet available through `terraform init`.
+Install the [published provider](https://registry.terraform.io/providers/replicas-group/replicas/latest) with `terraform init`. See the [Terraform guide](https://docs.replicas.dev/features/terraform) for setup and examples.
 
 ## Development
 
