@@ -1,0 +1,16 @@
+# Replicas Terraform provider
+
+Manage Replicas environments with Terraform. The provider source address is `replicas-group/replicas`.
+
+Registry releases are being prepared. The provider is not yet available through `terraform init`.
+
+## Development
+
+Requires Go 1.24 or later:
+
+```sh
+go build -trimpath -o dist/terraform-provider-replicas .
+go vet ./...
+```
+
+See [examples/environment/main.tf](examples/environment/main.tf) for the resource format. Authentication uses the `REPLICAS_API_KEY` environment variable; keep credentials out of source control. Terraform state can contain configuration values, so use `requiredSecrets` for secret names and store their values in Replicas.

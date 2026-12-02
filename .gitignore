@@ -1,0 +1,7 @@
+/dist/
+/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+.env
+.local/
