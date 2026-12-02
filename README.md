@@ -18,3 +18,5 @@ See [examples/environment/main.tf](examples/environment/main.tf) for the resourc
 ## Documentation and releases
 
 See the [provider documentation](docs/index.md), [environment resource](docs/resources/environment.md), and [release instructions](RELEASING.md).
+
+For the optional local-backend acceptance suite, see [TESTING.md](TESTING.md).
