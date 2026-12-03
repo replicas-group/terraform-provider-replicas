@@ -66,6 +66,30 @@ type definitionResponse struct {
 	Environment json.RawMessage `json:"environment"`
 	Warnings    []string        `json:"warnings"`
 }
+type automation struct {
+	ID                       string          `json:"id"`
+	EnvironmentID            string          `json:"environment_id"`
+	Name                     string          `json:"name"`
+	Description              *string         `json:"description"`
+	Enabled                  bool            `json:"enabled"`
+	Prompt                   string          `json:"prompt"`
+	Triggers                 json.RawMessage `json:"triggers"`
+	DebounceSeconds          *int64          `json:"debounce_seconds"`
+	GithubCheckNames         []string        `json:"github_check_names"`
+	WorkspaceSize            *string         `json:"workspace_size"`
+	WorkspaceLifecyclePolicy string          `json:"workspace_lifecycle_policy"`
+	WorkspaceAutoStopMinutes *int64          `json:"workspace_auto_stop_minutes"`
+	ReuseWorkspace           bool            `json:"reuse_workspace"`
+	MaxRuns                  *int64          `json:"max_runs"`
+	AgentProvider            *string         `json:"agent_provider"`
+	Model                    *string         `json:"model"`
+	ThinkingLevel            *string         `json:"thinking_level"`
+	GoalMode                 *bool           `json:"goal_mode"`
+	FastMode                 *bool           `json:"fast_mode"`
+}
+type automationResponse struct {
+	Automation automation `json:"automation"`
+}
 type preview struct {
 	Fingerprint    string            `json:"fingerprint"`
 	Changes        []json.RawMessage `json:"changes"`

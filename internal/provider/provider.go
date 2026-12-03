@@ -68,6 +68,9 @@ func (p *replicasProvider) Configure(ctx context.Context, req provider.Configure
 	resp.ResourceData = c
 }
 func (p *replicasProvider) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{func() resource.Resource { return &environmentResource{} }}
+	return []func() resource.Resource{
+		func() resource.Resource { return &environmentResource{} },
+		func() resource.Resource { return &automationResource{} },
+	}
 }
 func (p *replicasProvider) DataSources(context.Context) []func() datasource.DataSource { return nil }
