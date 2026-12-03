@@ -9,6 +9,7 @@ test.skipIf(process.env.RUN_TERRAFORM_ACCEPTANCE !== '1')('Terraform lifecycle a
   if (!process.env.REPLICAS_API_KEY) throw new Error('Set a temporary local REPLICAS_API_KEY');
   const directory = await mkdtemp(join(tmpdir(), 'replicas-terraform-'));
   const created = new Set<string>();
+  const automations = new Set<string>();
   async function api(path: string, method = 'GET', body?: unknown, expected = 200) {
     const response = await fetch(`${endpoint}/v1${path}`, {
       method, headers: { Authorization: `Bearer ${process.env.REPLICAS_API_KEY}`, 'Content-Type': 'application/json' },
@@ -39,10 +40,10 @@ resource "replicas_environment" "test" {
 }
 `);
   }
-  async function state() {
+  async function state(type = 'replicas_environment') {
     const value = JSON.parse(await readFile(join(directory, 'terraform.tfstate'), 'utf8'));
-    const attributes = value.resources?.[0]?.instances?.[0]?.attributes;
-    if (attributes?.id) created.add(attributes.id);
+    const attributes = value.resources?.find((resource: { type: string }) => resource.type === type)?.instances?.[0]?.attributes;
+    if (attributes?.id) (type === 'replicas_automation' ? automations : created).add(attributes.id);
     return attributes;
   }
   const config = {
@@ -195,10 +196,80 @@ import {
     await run(['destroy', '-auto-approve']);
     await rm(join(directory, 'generated.tf'));
 
+    const automationEnvironment = (await api('/environments', 'POST', { name: `Terraform automation ${crypto.randomUUID()}`, gpu_enabled: false, memory_write_enabled: false }, 201)).environment.id;
+    created.add(automationEnvironment);
+    const triggers = [
+      { type: 'cron', config: { schedule: '0 3 * * *', timezone: 'America/New_York' } },
+      { type: 'github', config: { event: 'pull_request.opened' } },
+    ];
+    async function configureAutomation(settings: { description?: string; prompt?: string; maxRuns?: number; agent?: boolean; checks?: boolean }) {
+      await writeFile(join(directory, 'main.tf'), `
+terraform {
+ required_providers { replicas = { source = "replicas-group/replicas" } }
+}
+provider "replicas" {}
+resource "replicas_automation" "test" {
+ environment_id             = ${JSON.stringify(automationEnvironment)}
+ name                       = "Terraform acceptance automation"
+ prompt                     = ${JSON.stringify(settings.prompt ?? 'Check for outdated dependencies.')}
+ triggers                   = ${JSON.stringify(JSON.stringify(triggers))}
+ workspace_lifecycle_policy = "archive_when_done"
+ debounce_seconds           = 60
+ ${settings.description ? `description = ${JSON.stringify(settings.description)}` : ''}
+ ${settings.maxRuns ? `max_runs = ${settings.maxRuns}` : ''}
+ ${settings.agent ? 'agent_provider = "claude"\n goal_mode = true' : ''}
+ ${settings.checks ? 'github_check_names = ["ci/test"]' : ''}
+}
+`);
+    }
+    await configureAutomation({ description: 'First description', maxRuns: 5, agent: true, checks: true });
+    await run(['validate']);
+    await run(['apply', '-auto-approve']);
+    const automation = await state('replicas_automation');
+    expect(automation.description).toBe('First description');
+    expect(automation.enabled).toBe(true);
+    expect(automation.workspace_lifecycle_policy).toBe('archive_when_done');
+    expect(automation.debounce_seconds).toBe(60);
+    let record = (await api(`/automations/${automation.id}`)).automation;
+    expect(record.environment_id).toBe(automationEnvironment);
+    expect(record.max_runs).toBe(5);
+    expect(record.github_check_names).toEqual(['ci/test']);
+    expect(record.agent_provider).toBe('claude');
+    expect(record.goal_mode).toBe(true);
+    expect(await run(['plan', '-detailed-exitcode'])).toContain('No changes.');
+
+    await configureAutomation({ description: undefined, prompt: 'Check dependencies again.', agent: false, checks: false });
+    await run(['apply', '-auto-approve']);
+    expect((await state('replicas_automation')).id).toBe(automation.id);
+    record = (await api(`/automations/${automation.id}`)).automation;
+    expect(record.prompt).toBe('Check dependencies again.');
+    expect(record.description).toBeNull();
+    expect(record.max_runs).toBeNull();
+    expect(record.agent_provider).toBeNull();
+    expect(record.goal_mode).toBeNull();
+    expect(record.github_check_names).toEqual([]);
+    expect(await run(['plan', '-detailed-exitcode'])).toContain('No changes.');
+
+    await run(['state', 'rm', 'replicas_automation.test']);
+    await run(['import', 'replicas_automation.test', automation.id]);
+    const importedAutomation = await state('replicas_automation');
+    expect(importedAutomation.id).toBe(automation.id);
+    expect(importedAutomation.environment_id).toBe(automationEnvironment);
+    expect(JSON.parse(importedAutomation.triggers)).toEqual(triggers);
+    expect(importedAutomation.github_check_names).toEqual([]);
+    expect(await run(['plan', '-detailed-exitcode'])).toContain('No changes.');
+
+    await run(['destroy', '-auto-approve']);
+    await api(`/automations/${automation.id}`, 'GET', undefined, 404);
+
     await configure({ typoSetting: true });
     expect(await run(['plan'], 1)).toContain('HTTP 400');
     expect(await state()).toBeUndefined();
   } finally {
+    for (const id of [...automations].reverse()) {
+      const response = await fetch(`${endpoint}/v1/automations/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${process.env.REPLICAS_API_KEY}` } });
+      if (![200, 404].includes(response.status)) throw new Error(`Local automation cleanup failed for ${id}: ${response.status} ${await response.text()}`);
+    }
     for (const id of [...created].reverse()) {
       const response = await fetch(`${endpoint}/v1/environments/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${process.env.REPLICAS_API_KEY}` } });
       if (![200, 404].includes(response.status)) throw new Error(`Local cleanup failed for ${id}: ${response.status} ${await response.text()}`);

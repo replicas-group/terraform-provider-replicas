@@ -70,6 +70,9 @@ func (r *environmentResource) ValidateConfig(ctx context.Context, req resource.V
 		if _, wrapped := config["environment"]; wrapped {
 			resp.Diagnostics.AddAttributeError(path.Root("configuration"), "Unexpected environment wrapper", "Pass the environment object itself, without an outer environment key.")
 		}
+		if _, nested := config["automations"]; nested {
+			resp.Diagnostics.AddAttributeError(path.Root("configuration"), "Automations are managed separately", "Declare automations with the replicas_automation resource, as a sibling of the environment, instead of inside its configuration.")
+		}
 	}
 }
 func (r *environmentResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
