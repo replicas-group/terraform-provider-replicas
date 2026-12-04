@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"crypto/tls"
 	"net/http"
 	"net/url"
 	"os"
@@ -64,7 +65,9 @@ func (p *replicasProvider) Configure(ctx context.Context, req provider.Configure
 		resp.Diagnostics.AddError("Missing API key", "Set REPLICAS_API_KEY or the provider api_key attribute.")
 		return
 	}
-	c := &client{endpoint: strings.TrimRight(endpoint, "/"), key: key, http: &http.Client{Timeout: 90 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS13}
+	c := &client{endpoint: strings.TrimRight(endpoint, "/"), key: key, http: &http.Client{Timeout: 90 * time.Second, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	resp.ResourceData = c
 }
 func (p *replicasProvider) Resources(context.Context) []func() resource.Resource {
